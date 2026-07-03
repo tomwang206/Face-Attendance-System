@@ -1,42 +1,31 @@
-import cv2 as cv
-from insightface.app import FaceAnalysis
+from services.register_service import RegisterService
+from services.attendance_service import AttendanceService
 
-print('Đang khởi chạy chương trình...')
-app = FaceAnalysis(
-    name = 'buffalo_l', 
-    allowed_modules = ['detection'],
-    providers = ['CPUExecutionProvider']
-    )
-app.prepare(ctx_id = 0, det_size = (640, 640), det_thresh= 0.6)
+def main() -> None:
+    print('=== Face Attendance System ===')
+    print('1. Đăng ký sinh viên')
+    print('2. Chấm công')
+    print('3. Thoát')
 
-cam = cv.VideoCapture(0)
-if not cam.isOpened(): 
-    print('Lỗi: Không mở được camera!')
-    exit()
+    choice = int(input('Chọn chức năng: '))
 
-print('Đang mở camera...')
-while True:
-    res, frame = cam.read()
-    if not res:
-        print('Lỗi: Không thể nhận dữ liệu từ camera!')
-        break
+    if choice == 1:
+        service = RegisterService()
+        service.start()
 
-    frame = cv.flip(frame, 1)
-    faces = app.get(frame)
-    for face in faces:
-        bbox = face.bbox.astype(int)
-        x1, y1, x2, y2 = bbox
-        score = face.det_score * 100
-        cv.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        cv.putText(frame, f'Detect: {int(score)}%', (x1, y1 - 10), 
-                    cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
-        
-    cv.imshow('Face-Attendance-System', frame)
-    key = cv.waitKey(1) & 0xFF
-    if key == ord('q') or key == ord('Q'):
-        break
+        student_id = input('Nhập mã sinh viên: ')
+        name = input('Nhập họ tên: ')
+        class_name = input('Nhập lớp: ')
 
-cam.release()
-cv.destroyAllWindows()
-print('Đóng camera an toàn!')
+        service.register(student_id, name, class_name)
 
+    elif choice == 2:
+        service = AttendanceService()
+        service.start()
+        service.attend()
+
+    elif choice == 3:
+        print('Thoát chương trình!')
+
+if __name__ == '__main__':
+    main()
