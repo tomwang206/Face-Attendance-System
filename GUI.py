@@ -1,15 +1,14 @@
-import customtkinter as ctk
+import sys
+from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel
 
-ctk.set_appearance_mode('dark')
-ctk.set_default_color_theme('blue')
+app = QApplication(sys.argv)
 
-gui = ctk.CTk()
-gui.title('Face-Attendance-System')
-gui.geometry('500x300')
+window = QMainWindow()
+window.setWindowTitle('Face Attendance System')
+window.setFixedSize(800, 600)
 
-regist_btn = ctk.CTkButton(gui, text='Đăng kí').pack(pady=(100, 10))
+label = QLabel('Xin chào!', window)
+label.move(350, 280)
 
-att_btn = ctk.CTkButton(gui, text='Chấm công').pack(pady=10)
-
-gui.mainloop()
-
+window.show()
+sys.exit(app.exec())
