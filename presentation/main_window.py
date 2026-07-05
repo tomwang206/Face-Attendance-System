@@ -6,6 +6,8 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 from presentation.pages.home_page import HomePage
+from presentation.pages.register_page import RegisterPage
+from presentation.pages.attendance_page import AttendancePage
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -33,11 +35,11 @@ class MainWindow(QMainWindow):
 
         # Thêm các trang vào stack
         self.home_page = HomePage(
-                        on_register=lambda: self.stack.setCurrentIndex(1),
-                        on_attendance=lambda: self.stack.setCurrentIndex(2)
+                        on_register=lambda: self._switch_page(1),
+                        on_attendance=lambda: self._switch_page(2)
                         )
-        self.register_page = QLabel('Đăng ký')
-        self.attendance_page = QLabel('Chấm công')
+        self.register_page = RegisterPage()
+        self.attendance_page = AttendancePage()
         self.history_page = QLabel('Lịch sử')
         self.statistic_page = QLabel('Thống kê')
 

@@ -6,7 +6,6 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QTimer, QDateTime
 from PyQt6.QtGui import QFont
 
-
 class HomePage(QWidget):
     def __init__(self, on_register=None, on_attendance=None):
         super().__init__()
