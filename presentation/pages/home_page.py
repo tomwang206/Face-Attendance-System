@@ -1,0 +1,177 @@
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QTableWidget,
+    QTableWidgetItem, QHeaderView
+)
+from PyQt6.QtCore import Qt, QTimer, QDateTime
+from PyQt6.QtGui import QFont
+
+
+class HomePage(QWidget):
+    def __init__(self, on_register=None, on_attendance=None):
+        super().__init__()
+        self.on_register = on_register
+        self.on_attendance = on_attendance
+        self._init_ui()
+        self._start_clock()
+
+    def _init_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(30, 30, 30, 30)
+        layout.setSpacing(20)
+
+        # Header
+        layout.addWidget(self._create_header())
+
+        # 3 thẻ thống kê
+        layout.addWidget(self._create_stats())
+
+        # Bảng điểm danh gần đây
+        layout.addWidget(self._create_recent_table())
+
+        # 2 nút quick action
+        layout.addWidget(self._create_actions())
+
+    def _create_header(self):
+        widget = QWidget()
+        layout = QHBoxLayout(widget)
+
+        # Tiêu đề + ngày
+        left = QVBoxLayout()
+        title = QLabel('Face Attendance System')
+        title.setFont(QFont('Arial', 20, QFont.Weight.Bold))
+        subtitle = QLabel('Hệ thống điểm danh khuôn mặt')
+        subtitle.setStyleSheet('color: gray;')
+        left.addWidget(title)
+        left.addWidget(subtitle)
+
+        # Đồng hồ
+        self.clock_label = QLabel()
+        self.clock_label.setFont(QFont('Arial', 14))
+        self.clock_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        layout.addLayout(left)
+        layout.addStretch()
+        layout.addWidget(self.clock_label)
+        return widget
+
+    def _create_stats(self):
+        widget = QWidget()
+        layout = QHBoxLayout(widget)
+        layout.setSpacing(20)
+
+        stats = [
+            ('👥 Tổng sinh viên', '0', '#3498db'),
+            ('✅ Đã chấm công', '0', '#2ecc71'),
+            ('❌ Chưa chấm công', '0', '#e74c3c'),
+        ]
+
+        for title, value, color in stats:
+            card = self._create_stat_card(title, value, color)
+            layout.addWidget(card)
+
+        return widget
+
+    def _create_stat_card(self, title, value, color):
+        card = QWidget()
+        card.setFixedHeight(100)
+        card.setStyleSheet(f'''
+            QWidget {{
+                background-color: {color};
+                border-radius: 10px;
+            }}
+        ''')
+        layout = QVBoxLayout(card)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        value_label = QLabel(value)
+        value_label.setFont(QFont('Arial', 28, QFont.Weight.Bold))
+        value_label.setStyleSheet('color: white;')
+        value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        title_label = QLabel(title)
+        title_label.setStyleSheet('color: white; font-size: 13px;')
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        layout.addWidget(value_label)
+        layout.addWidget(title_label)
+        return card
+
+    def _create_recent_table(self):
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+
+        label = QLabel('📋 Điểm danh gần đây')
+        label.setFont(QFont('Arial', 13, QFont.Weight.Bold))
+        layout.addWidget(label)
+
+        self.table = QTableWidget()
+        self.table.setColumnCount(4)
+        self.table.setHorizontalHeaderLabels(['Mã SV', 'Họ tên', 'Lớp', 'Giờ vào'])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().setVisible(False)
+        layout.addWidget(self.table)
+
+        return widget
+
+    def _create_actions(self):
+        widget = QWidget()
+        layout = QHBoxLayout(widget)
+        layout.setSpacing(20)
+
+        btn_register = QPushButton('📝  Đăng ký sinh viên')
+        btn_register.setFixedHeight(50)
+        btn_register.setStyleSheet('''
+            QPushButton {
+                background-color: #3498db;
+                color: white;
+                border-radius: 8px;
+                font-size: 14px;
+            }
+            QPushButton:hover {
+                background-color: #2980b9;
+            }
+        ''')
+        btn_register.clicked.connect(lambda: self.on_register() if self.on_register else None)
+
+        btn_attendance = QPushButton('📷  Chấm công ngay')
+        btn_attendance.setFixedHeight(50)
+        btn_attendance.setStyleSheet('''
+            QPushButton {
+                background-color: #2ecc71;
+                color: white;
+                border-radius: 8px;
+                font-size: 14px;
+            }
+            QPushButton:hover {
+                background-color: #27ae60;
+            }
+        ''')
+        btn_attendance.clicked.connect(lambda: self.on_attendance() if self.on_attendance else None)
+
+        layout.addWidget(btn_register)
+        layout.addWidget(btn_attendance)
+        return widget
+
+    def _start_clock(self):
+        self.timer = QTimer()
+        self.timer.timeout.connect(self._update_clock)
+        self.timer.start(1000)
+        self._update_clock()
+
+    def _update_clock(self):
+        now = QDateTime.currentDateTime()
+        self.clock_label.setText(now.toString('dd/MM/yyyy  hh:mm:ss'))
+
+    def update_stats(self, total, attended, not_attended):
+        # Cập nhật số liệu thống kê
+        ...
+
+    def update_table(self, records):
+        # Cập nhật bảng điểm danh
+        self.table.setRowCount(len(records))
+        for row, record in enumerate(records):
+            for col, value in enumerate(record):
+                self.table.setItem(row, col, QTableWidgetItem(str(value)))

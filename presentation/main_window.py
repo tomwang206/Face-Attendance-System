@@ -1,16 +1,18 @@
 import sys
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget,
+    QMainWindow, QWidget,
     QHBoxLayout, QVBoxLayout, QPushButton,
     QStackedWidget, QLabel
 )
 from PyQt6.QtCore import Qt
+from presentation.pages.home_page import HomePage
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Face Attendance System')
         self.setFixedSize(1200, 700)
+        self.buttons = []
 
         # Central widget
         central = QWidget()
@@ -30,7 +32,10 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.stack)
 
         # Thêm các trang vào stack
-        self.home_page = QLabel('Trang chủ')
+        self.home_page = HomePage(
+                        on_register=lambda: self.stack.setCurrentIndex(1),
+                        on_attendance=lambda: self.stack.setCurrentIndex(2)
+                        )
         self.register_page = QLabel('Đăng ký')
         self.attendance_page = QLabel('Chấm công')
         self.history_page = QLabel('Lịch sử')
@@ -43,7 +48,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.statistic_page)
 
         # Mặc định hiện trang chủ
-        self.stack.setCurrentIndex(0)
+        self._switch_page(0)
 
     def _create_sidebar(self):
         sidebar = QWidget()
@@ -73,29 +78,43 @@ class MainWindow(QMainWindow):
         for text, index in buttons:
             btn = QPushButton(text)
             btn.setFixedHeight(50)
-            btn.setStyleSheet('''
-                QPushButton {
-                    color: white;
-                    background-color: transparent;
-                    border: none;
-                    text-align: left;
-                    padding-left: 20px;
-                    font-size: 14px;
-                }
-                QPushButton:hover {
-                    background-color: #34495e;
-                }
-            ''')
-
-            btn.clicked.connect(lambda checked, i=index: self.stack.setCurrentIndex(i))
+            btn.clicked.connect(lambda checked, i=index: self._switch_page(i))
+            self.buttons.append(btn)
             layout.addWidget(btn)
 
         layout.addStretch()  # đẩy các nút lên trên
         return sidebar
+    
+    def _switch_page(self, index):
+        self.stack.setCurrentIndex(index)
+        self._update_buttons(index)
 
-
-if __name__ == '__main__':
-    app = QApplication(sys.argv)
-    window = MainWindow()
-    window.show()
-    sys.exit(app.exec())
+    def _update_buttons(self, active_index):
+        for i, btn in enumerate(self.buttons):
+            if i == active_index:
+                btn.setStyleSheet('''
+                    QPushButton {
+                        color: white;
+                        background-color: #2980b9;
+                        border: none;
+                        text-align: left;
+                        padding-left: 20px;
+                        font-size: 14px;
+                    }
+                ''')
+            else:
+                btn.setStyleSheet('''
+                    QPushButton {
+                        color: white;
+                        background-color: transparent;
+                        border: none;
+                        text-align: left;
+                        padding-left: 20px;
+                        font-size: 14px;
+                    }
+                    QPushButton:hover {
+                        background-color: #34495e;
+                    }
+                ''')
+    
+    
