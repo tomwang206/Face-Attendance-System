@@ -8,6 +8,8 @@ from PyQt6.QtCore import Qt
 from presentation.pages.home_page import HomePage
 from presentation.pages.register_page import RegisterPage
 from presentation.pages.attendance_page import AttendancePage
+from presentation.pages.history_page import HistoryPage
+from presentation.pages.statistics_page import StatisticsPage
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -40,8 +42,8 @@ class MainWindow(QMainWindow):
                         )
         self.register_page = RegisterPage()
         self.attendance_page = AttendancePage()
-        self.history_page = QLabel('Lịch sử')
-        self.statistic_page = QLabel('Thống kê')
+        self.history_page = HistoryPage()
+        self.statistic_page = StatisticsPage()
 
         self.stack.addWidget(self.home_page)
         self.stack.addWidget(self.register_page)
