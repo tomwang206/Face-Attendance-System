@@ -3,8 +3,63 @@ from PyQt6.QtWidgets import (
     QLabel, QPushButton, QLineEdit,
     QFormLayout, QProgressBar
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QImage, QPixmap
+from core.webcam import Camera
+from insightface.app import FaceAnalysis
+import cv2 as cv
 
+class WebcamThread(QThread):
+    frame_signal = pyqtSignal(object)
+    
+    def __init__(self):
+        super().__init__()
+        self.camera = Camera()
+        self.running = False
+
+    def run(self):
+        self.running = True
+        app = FaceAnalysis(
+            name = 'buffalo_l', 
+            allowed_modules = ['detection'],
+            providers = ['CPUExecutionProvider']
+            )
+        app.prepare(ctx_id = 0, det_size = (640, 640), det_thresh= 0.6)
+
+        try:
+            self.camera.start()
+            print(f'Chuẩn bị mở camera, vui lòng nhìn thẳng vào camera...')
+        except RuntimeError as e:
+            print(f'Lỗi: {e}')
+            return
+        try:
+            while self.running:
+                try: 
+                    frame = self.camera.read_frame()
+                except RuntimeError as e:
+                        print(f'Lỗi: {e}')
+                        break
+                
+                faces = app.get(frame)
+                for face in faces:
+                    bbox = face.bbox.astype(int)
+                    x1, y1, x2, y2 = bbox
+                    score = face.det_score * 100
+                    cv.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                    cv.putText(frame, f'Detect: {int(score)}%', (x1, y1 - 10), 
+                                cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                
+                self.frame_signal.emit(frame)
+                self.msleep(30)
+
+        finally:
+            self.camera.stop()
+            self.running = False
+        
+    def stop(self):
+        self.running = False
+        self.wait()
+            
 class RegisterPage(QWidget):
     def __init__(self):
         super().__init__()
@@ -80,8 +135,9 @@ class RegisterPage(QWidget):
             QPushButton:hover { background-color: #2980b9; }
             QPushButton:disabled { background-color: #bdc3c7; }
         ''')
-        layout.addWidget(self.btn_register)
 
+        self.btn_register.clicked.connect(self.on_detect)
+        layout.addWidget(self.btn_register)
         return widget
 
     def _create_camera(self):
@@ -108,3 +164,29 @@ class RegisterPage(QWidget):
         layout.addStretch()
 
         return widget
+    
+    def on_detect(self):
+        self.btn_register.setEnabled(False)
+        self.progress.setValue(0)
+        self.progress.setVisible(True)
+        self.status_label.setText('Đang khởi động camera...')
+
+        self.webcam_thread = WebcamThread()
+        self.webcam_thread.frame_signal.connect(self.on_frame)
+        self.webcam_thread.start()
+
+    def on_frame(self, frame):
+        # Convert frame → QPixmap → hiển thị lên QLabel
+        frame_rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+        h, w, ch = frame_rgb.shape
+        qt_image = QImage(frame_rgb.data, w, h, ch * w, QImage.Format.Format_RGB888)
+        pixmap = QPixmap.fromImage(qt_image)
+        self.camera_label.setPixmap(
+            pixmap.scaled(self.camera_label.size(),
+                          Qt.AspectRatioMode.KeepAspectRatio)
+        )
+
+    def closeEvent(self, event):
+        if hasattr(self, 'webcam_thread'):
+            self.webcam_thread.stop()
+        event.accept()
