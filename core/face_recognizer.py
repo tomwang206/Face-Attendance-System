@@ -15,6 +15,7 @@ class FaceRecognizer:
 
     def get(self, frame):
         faces = self.app.get(frame)
+        if not faces: return faces
         results = []
         for face in faces:
             embedding = face.embedding / np.linalg.norm(face.embedding)
