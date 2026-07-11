@@ -37,7 +37,7 @@ class SupabaseDB:
             result = connect.execute(text('''
                 SELECT id FROM attendance
                 WHERE student_id = :student_id
-                AND DATE(time) = CURRENT_DATE
+                AND DATE(time) = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
             '''), {'student_id': student_id})
 
             if result.fetchone():
@@ -46,8 +46,8 @@ class SupabaseDB:
 
             # Chưa điểm danh → insert
             connect.execute(text('''
-                INSERT INTO attendance (student_id)
-                VALUES (:student_id)
+                INSERT INTO attendance (student_id, time)
+                VALUES (:student_id, now() AT TIME ZONE 'Asia/Ho_Chi_Minh')
             '''), {'student_id': student_id})
             connect.commit()
             print(f'Điểm danh thành công: {student_id}')
