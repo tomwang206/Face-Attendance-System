@@ -1,10 +1,80 @@
+import cv2 as cv
+import numpy as np
+from core.webcam import Camera
+from database.qdrant_db import QdrantDB
+from database.supabase_db import SupabaseDB
+from services.register_service import RegisterService
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QImage, QPixmap
 from PyQt6.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout,
     QLabel, QPushButton, QLineEdit,
-    QFormLayout, QProgressBar
+    QFormLayout
 )
-from PyQt6.QtCore import Qt
 
+class WebcamThread(QThread):
+    frame_signal = pyqtSignal(object)
+    status_signal = pyqtSignal(int)
+    
+    def __init__(self, student_id, name, cl):
+        super().__init__()
+        self.running = False
+        self.camera = Camera()
+        self.service = RegisterService()
+        self.qdrant = QdrantDB()
+        self.supabase = SupabaseDB()
+        self.embeddings = []
+        self.student_id = student_id
+        self.name = name
+        self.cl = cl
+
+    def run(self):
+        self.running = True
+        self.service.start()
+        try:
+            self.camera.start()
+            print(f'Chuẩn bị mở camera, vui lòng nhìn thẳng vào camera...')
+        except RuntimeError as e:
+            print(f'Lỗi: {e}')
+            return
+
+        try:
+            while self.running:
+                try: 
+                    frame = self.camera.read_frame()
+                except RuntimeError as e:
+                        print(f'Lỗi: {e}')
+                        break
+                
+                frame, embedding = self.service.register(frame)
+                self.frame_signal.emit(frame)
+                if embedding is not None:
+                    self.embeddings.append(embedding)
+                    self.status_signal.emit(2)
+
+                else:
+                    self.status_signal.emit(0)
+
+                if self.service.count >= 30: break
+                self.msleep(30)
+    
+            if self.running and self.service.count >= 30:
+                avg_embedding = np.mean(self.embeddings, axis=0)
+                avg_embedding = avg_embedding / np.linalg.norm(avg_embedding)
+
+                self.supabase.save_student(self.student_id, self.name, self.cl)
+                self.qdrant.save_embedding(self.student_id, avg_embedding)
+                self.status_signal.emit(1)
+        
+        finally:
+            self.camera.stop()
+            self.running = False
+            self.frame_signal.emit(None)
+        
+    def stop(self):
+        self.running = False
+        self.wait()
+            
 class RegisterPage(QWidget):
     def __init__(self):
         super().__init__()
@@ -52,23 +122,19 @@ class RegisterPage(QWidget):
         form.addRow('Lớp:', self.input_class)
         layout.addLayout(form)
 
-        # Progress bar
-        self.progress = QProgressBar()
-        self.progress.setMaximum(30)
-        self.progress.setValue(0)
-        self.progress.setVisible(False)
-        layout.addWidget(self.progress)
-
         # Thông báo trạng thái
-        self.status_label = QLabel('')
-        self.status_label.setWordWrap(True)
-        self.status_label.setStyleSheet('color: gray; font-size: 13px;')
+        self.status_title = QLabel('Trạng thái')
+        self.status_title.setStyleSheet('font-size: 18px; font-weight: bold;')
+        layout.addWidget(self.status_title)
+
+        self.status_label = QLabel('None')
+        self.status_label.setStyleSheet('font-size: 14px; font-weight: bold;')
         layout.addWidget(self.status_label)
 
         layout.addStretch()
 
         # Nút đăng ký
-        self.btn_register = QPushButton('📝  Bắt đầu đăng ký')
+        self.btn_register = QPushButton('📷 Bắt đầu đăng ký')
         self.btn_register.setFixedHeight(50)
         self.btn_register.setStyleSheet('''
             QPushButton {
@@ -80,8 +146,9 @@ class RegisterPage(QWidget):
             QPushButton:hover { background-color: #2980b9; }
             QPushButton:disabled { background-color: #bdc3c7; }
         ''')
-        layout.addWidget(self.btn_register)
 
+        self.btn_register.clicked.connect(self.on_regist)
+        layout.addWidget(self.btn_register)
         return widget
 
     def _create_camera(self):
@@ -108,3 +175,46 @@ class RegisterPage(QWidget):
         layout.addStretch()
 
         return widget
+    
+    def on_regist(self):
+        self.btn_register.setEnabled(False)
+        self.camera_label.setText('Đang khởi động camera...')
+
+        id = self.input_id.text()
+        name = self.input_name.text()
+        cl = self.input_class.text()
+
+        self.webcam_thread = WebcamThread(id, name, cl)
+        self.webcam_thread.frame_signal.connect(self.on_frame)
+        self.webcam_thread.status_signal.connect(self.show_status)
+        self.webcam_thread.start()
+
+    def on_frame(self, frame):
+        if frame is None:
+            self.camera_label.clear()
+            self.camera_label.setText('Camera chưa được bật')
+            self.btn_register.setEnabled(True)
+            return
+
+        # Convert frame → QPixmap → hiển thị lên QLabel
+        frame_rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+        h, w, ch = frame_rgb.shape
+        qt_image = QImage(frame_rgb.data, w, h, ch * w, QImage.Format.Format_RGB888)
+        pixmap = QPixmap.fromImage(qt_image)
+        self.camera_label.setPixmap(
+            pixmap.scaled(self.camera_label.size(),
+                          Qt.AspectRatioMode.KeepAspectRatio)
+        )
+
+    def show_status(self, status):
+        if status == 1:
+            self.status_label.setText('✅ Đăng ký thành công !')
+        elif status == 0:
+            self.status_label.setText('❌ Không tìm thấy khuôn mặt !')
+        elif status == 2:
+            self.status_label.setText('⌛ Đang thu thập dữ liệu...')
+        
+    def closeEvent(self, event):
+        if hasattr(self, 'webcam_thread'):
+            self.webcam_thread.stop()
+        event.accept()
