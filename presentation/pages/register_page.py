@@ -9,7 +9,7 @@ from PyQt6.QtGui import QImage, QPixmap
 from PyQt6.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout,
     QLabel, QPushButton, QLineEdit,
-    QFormLayout
+    QFormLayout, QMessageBox
 )
 
 class WebcamThread(QThread):
@@ -74,6 +74,18 @@ class WebcamThread(QThread):
     def stop(self):
         self.running = False
         self.wait()
+
+class CheckIDThread(QThread):
+    status_signal = pyqtSignal(bool)
+
+    def __init__(self, id):
+        super().__init__()
+        self.student_id = id
+
+    def run(self):
+        supabase = SupabaseDB()
+        res = supabase.get_student(self.student_id)
+        self.status_signal.emit(res is not None)
             
 class RegisterPage(QWidget):
     def __init__(self):
@@ -177,14 +189,34 @@ class RegisterPage(QWidget):
         return widget
     
     def on_regist(self):
-        self.btn_register.setEnabled(False)
-        self.camera_label.setText('Đang khởi động camera...')
-
         id = self.input_id.text()
         name = self.input_name.text()
         cl = self.input_class.text()
 
-        self.webcam_thread = WebcamThread(id, name, cl)
+        if not id or not name or not cl:
+            QMessageBox.warning(self, 'Cảnh báo', 'Không được để trống thông tin')
+            return
+        
+        self._pending_id = id
+        self._pending_name = name
+        self._pending_cl = cl
+
+        self.btn_register.setEnabled(False)
+        self.status_label.setText('Đang kiểm tra mã sinh viên...')
+        self.check_id_thread = CheckIDThread(id)
+        self.check_id_thread.status_signal.connect(self.on_check_id_result)
+        self.check_id_thread.start()
+
+    def on_check_id_result(self, exists):
+        if exists:
+            self.btn_register.setEnabled(True)
+            QMessageBox.warning(self, 'Cảnh báo', 'Mã sinh viên đã được đăng kí')
+            self.status_label.setText('None')
+            return
+        
+        self.camera_label.setText('Đang khởi động camera...')
+
+        self.webcam_thread = WebcamThread(self._pending_id, self._pending_name, self._pending_cl)
         self.webcam_thread.frame_signal.connect(self.on_frame)
         self.webcam_thread.status_signal.connect(self.show_status)
         self.webcam_thread.start()
@@ -209,11 +241,14 @@ class RegisterPage(QWidget):
     def show_status(self, status):
         if status == 1:
             self.status_label.setText('✅ Đăng ký thành công !')
+            self.input_id.clear()
+            self.input_name.clear()
+            self.input_class.clear()
         elif status == 0:
             self.status_label.setText('❌ Không tìm thấy khuôn mặt !')
         elif status == 2:
             self.status_label.setText('⌛ Đang thu thập dữ liệu...')
-        
+
     def closeEvent(self, event):
         if hasattr(self, 'webcam_thread'):
             self.webcam_thread.stop()
