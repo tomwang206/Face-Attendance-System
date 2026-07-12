@@ -62,3 +62,27 @@ class SupabaseDB:
                 ORDER BY attendance.time DESC
             '''))
             return result.fetchall()
+        
+    def get_statistics(self):
+        with self.engine.connect() as connect:
+            total_students = connect.execute(text('SELECT COUNT(*) FROM student')).scalar()
+
+            today_attended = connect.execute(text('''
+                SELECT COUNT(DISTINCT student_id) FROM attendance
+                WHERE DATE(time) = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+            ''')).scalar()
+
+            # Số lượt điểm danh theo từng ngày trong TUẦN NÀY (thứ 2 -> chủ nhật)
+            week_rows = connect.execute(text('''
+                SELECT DATE(time) AS day, COUNT(DISTINCT student_id) AS cnt
+                FROM attendance
+                WHERE time >= date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')
+                GROUP BY DATE(time)
+                ORDER BY day
+            ''')).fetchall()
+
+            return {
+                'total_students': total_students or 0,
+                'today_attended': today_attended or 0,
+                'week_rows': week_rows  # list of (date, count)
+            }
