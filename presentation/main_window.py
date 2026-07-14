@@ -26,12 +26,22 @@ class LoadHistoryThread(QThread):
 
         self.data_signal.emit(formatted)
         
+class LoadStatsThread(QThread):
+    data_signal = pyqtSignal(dict)
+
+    def run(self):
+        supabase = SupabaseDB()
+        stats = supabase.get_statistics()
+        self.data_signal.emit(stats)
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Face Attendance System')
         self.setFixedSize(1200, 700)
         self.buttons = []
+        self.init_load_history = True
+        self.init_load_stats = True
 
         # Central widget
         central = QWidget()
@@ -69,10 +79,12 @@ class MainWindow(QMainWindow):
         # Mặc định hiện trang chủ
         self._switch_page(0)
 
-        self._load_history()
+        self._init_load()
+        self.register_page.data_changed_signal.connect(self._init_load)
+        self.attendance_page.data_changed_signal.connect(self._init_load)
+        
+        self.statistic_page.refresh_requested.connect(self._refresh_stats)
         self.history_page.refresh_requested.connect(self._refresh_history)
-        self.register_page.data_changed_signal.connect(self._load_history)
-        self.attendance_page.data_changed_signal.connect(self._load_history)
 
     def _create_sidebar(self):
         sidebar = QWidget()
@@ -147,8 +159,11 @@ class MainWindow(QMainWindow):
         self.load_history_thread.start()
 
     def _on_load_history(self, records):
+        if self.init_load_history:
+            self.history_page.update_table(records)
+            self.init_load_history = False
+
         self.home_page.update_recent_table(records[:8])
-        self.history_page.update_table(records)
     
     def _refresh_history(self):
         self.history_page.btn_refresh.setEnabled(False)
@@ -162,3 +177,33 @@ class MainWindow(QMainWindow):
         self.history_page.btn_refresh.setEnabled(True)
         self.history_page.status_label.setText(f'Đã tải {len(records)} bản ghi')
     
+    def _load_stats(self):
+        self.load_stats_thread = LoadStatsThread()
+        self.load_stats_thread.data_signal.connect(self._on_load_stats)
+        self.load_stats_thread.start()
+
+    def _on_load_stats(self, stats):
+        if self.init_load_stats:
+            self.statistic_page.on_stats_loaded(stats)
+            self.init_load_stats = False
+
+        total = stats['total_students']
+        attended = stats['today_attended']
+        not_attended = max(total - attended, 0)
+        self.home_page.update_stats(total, attended, not_attended)
+
+    def _refresh_stats(self):
+        self.statistic_page.btn_refresh.setEnabled(False)
+        self.refresh_stats_thread = LoadStatsThread()
+        self.refresh_stats_thread.data_signal.connect(self._on_refresh_stats)
+        self.refresh_stats_thread.start()
+
+    def _on_refresh_stats(self, stats):
+        self.statistic_page.on_stats_loaded(stats)
+        self.statistic_page.btn_refresh.setEnabled(True)
+
+    def _init_load(self):
+        self._load_stats()
+        self._load_history()
+    
+

@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import (
     QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView
 )
-from PyQt6.QtCore import Qt, QTimer, QDateTime, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, QDateTime
 from PyQt6.QtGui import QFont
 
 class HomePage(QWidget):
@@ -59,14 +59,17 @@ class HomePage(QWidget):
         layout = QHBoxLayout(widget)
         layout.setSpacing(20)
 
+        self.stat_cards = {}   # thêm dict lưu reference
+
         stats = [
-            ('👥 Tổng sinh viên', '0', '#3498db'),
-            ('✅ Đã chấm công', '0', '#2ecc71'),
-            ('❌ Chưa chấm công', '0', '#e74c3c'),
+            ('total', '👥 Tổng sinh viên', '0', '#3498db'),
+            ('attended', '✅ Đã chấm công', '0', '#2ecc71'),
+            ('not_attended', '❌ Chưa chấm công', '0', '#e74c3c'),
         ]
 
-        for title, value, color in stats:
-            card = self._create_stat_card(title, value, color)
+        for key, title, value, color in stats:
+            card, value_label = self._create_stat_card(title, value, color)
+            self.stat_cards[key] = value_label
             layout.addWidget(card)
 
         return widget
@@ -94,7 +97,7 @@ class HomePage(QWidget):
 
         layout.addWidget(value_label)
         layout.addWidget(title_label)
-        return card
+        return card, value_label 
 
     def _create_recent_table(self):
         widget = QWidget()
@@ -181,8 +184,9 @@ class HomePage(QWidget):
         self.clock_label.setText(now.toString('dd/MM/yyyy  hh:mm:ss'))
 
     def update_stats(self, total, attended, not_attended):
-        # Cập nhật số liệu thống kê
-        ...
+        self.stat_cards['total'].setText(str(total))
+        self.stat_cards['attended'].setText(str(attended))
+        self.stat_cards['not_attended'].setText(str(not_attended))
 
     def update_recent_table(self, records):
         self.table.setRowCount(len(records))

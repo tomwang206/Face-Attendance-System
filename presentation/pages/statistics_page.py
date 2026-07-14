@@ -2,30 +2,18 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.patches as mpatches
 from datetime import datetime, timedelta
-from database.supabase_db import SupabaseDB
-
-class LoadStatsThread(QThread):
-    data_signal = pyqtSignal(dict)
-    error_signal = pyqtSignal(str)
-
-    def run(self):
-        try:
-            supabase = SupabaseDB()
-            stats = supabase.get_statistics()
-            self.data_signal.emit(stats)
-        except Exception as e:
-            self.error_signal.emit(str(e))
 
 class StatisticsPage(QWidget):
+    refresh_requested = pyqtSignal()
+
     def __init__(self):
         super().__init__()
         self._init_ui()
-        self.load_stats()
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
@@ -52,7 +40,7 @@ class StatisticsPage(QWidget):
             QPushButton:hover { background-color: #d68910; }
             QPushButton:disabled { background-color: #bdc3c7; }
         ''')
-        self.btn_refresh.clicked.connect(self.load_stats)
+        self.btn_refresh.clicked.connect(self.refresh_requested.emit)
         header.addWidget(self.btn_refresh)
         layout.addLayout(header)
 
@@ -183,7 +171,6 @@ class StatisticsPage(QWidget):
         layout = QHBoxLayout(widget)
         layout.setSpacing(20)
 
-        # Lưu lại reference tới value_label để update sau này
         self.stat_cards = {}
 
         stats = [
@@ -223,15 +210,7 @@ class StatisticsPage(QWidget):
         layout.addWidget(title_label)
         return card, value_label
 
-    def load_stats(self):
-        self.btn_refresh.setEnabled(False)
-
-        self.load_thread = LoadStatsThread()
-        self.load_thread.data_signal.connect(self._on_stats_loaded)
-        self.load_thread.error_signal.connect(self._on_stats_error)
-        self.load_thread.start()
-
-    def _on_stats_loaded(self, stats):
+    def on_stats_loaded(self, stats):
         total = stats['total_students']
         attended = stats['today_attended']
         not_attended = max(total - attended, 0)
@@ -247,10 +226,6 @@ class StatisticsPage(QWidget):
         self._draw_bar(week_counts)
 
         self.btn_refresh.setEnabled(True)
-
-    def _on_stats_error(self, error_message):
-        self.btn_refresh.setEnabled(True)
-        print(f'Lỗi khi tải thống kê: {error_message}')
 
     def _map_week_data(self, week_rows):
         """Chuyển list (date, count) từ DB thành mảng 7 phần tử theo thứ tự T2->CN"""
