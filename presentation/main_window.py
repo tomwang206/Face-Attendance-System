@@ -69,10 +69,10 @@ class MainWindow(QMainWindow):
         # Mặc định hiện trang chủ
         self._switch_page(0)
 
-        self._load_shared_history()
+        self._load_history()
         self.history_page.refresh_requested.connect(self._refresh_history)
-        self.register_page.data_changed_signal.connect(self._load_shared_history)
-        self.attendance_page.data_changed_signal.connect(self._load_shared_history)
+        self.register_page.data_changed_signal.connect(self._load_history)
+        self.attendance_page.data_changed_signal.connect(self._load_history)
 
     def _create_sidebar(self):
         sidebar = QWidget()
@@ -141,21 +141,21 @@ class MainWindow(QMainWindow):
                     }
                 ''')
 
-    def _load_shared_history(self):
-        self.shared_load_thread = LoadHistoryThread()
-        self.shared_load_thread.data_signal.connect(self._on_shared_history_loaded)
-        self.shared_load_thread.start()
+    def _load_history(self):
+        self.load_history_thread = LoadHistoryThread()
+        self.load_history_thread.data_signal.connect(self._on_load_history)
+        self.load_history_thread.start()
 
-    def _on_shared_history_loaded(self, records):
+    def _on_load_history(self, records):
         self.home_page.update_recent_table(records[:8])
         self.history_page.update_table(records)
     
     def _refresh_history(self):
         self.history_page.btn_refresh.setEnabled(False)
         self.history_page.status_label.setText('Đang tải dữ liệu...')
-        self.shared_load_thread = LoadHistoryThread()
-        self.shared_load_thread.data_signal.connect(self._on_refresh_history)
-        self.shared_load_thread.start()
+        self.refresh_history_thread = LoadHistoryThread()
+        self.refresh_history_thread.data_signal.connect(self._on_refresh_history)
+        self.refresh_history_thread.start()
     
     def _on_refresh_history(self, records):
         self.history_page.update_table(records)
