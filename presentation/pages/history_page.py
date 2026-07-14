@@ -3,33 +3,14 @@ from PyQt6.QtWidgets import (
     QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView, QMenu
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from database.supabase_db import SupabaseDB
-
-class LoadHistoryThread(QThread):
-    data_signal = pyqtSignal(list)
-    error_signal = pyqtSignal(str)
-
-    def run(self):
-        try:
-            supabase = SupabaseDB()
-            # list of (id, name, class, time)
-            raw_data = supabase.get_attendance_history()
-
-            formatted = []
-            for student_id, name, class_name, time in raw_data:
-                formatted_time = time.strftime('%H:%M:%S %d/%m/%Y') if hasattr(time, 'strftime') else str(time)
-                formatted.append((student_id, name, class_name, formatted_time))
-
-            self.data_signal.emit(formatted)
-        except Exception as e:
-            self.error_signal.emit(str(e))
+from PyQt6.QtCore import Qt, pyqtSignal
 
 class HistoryPage(QWidget):
+    refresh_requested = pyqtSignal()
+
     def __init__(self):
         super().__init__()
         self._init_ui()
-        self.load_history()
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
@@ -83,7 +64,7 @@ class HistoryPage(QWidget):
             QPushButton:hover { background-color: #d68910; }
             QPushButton:disabled { background-color: #bdc3c7; }
         ''')
-        self.btn_refresh.clicked.connect(self.load_history)
+        self.btn_refresh.clicked.connect(self.refresh_requested.emit)
         layout.addWidget(self.btn_refresh)
 
         # Nút Xuất báo cáo
@@ -167,25 +148,6 @@ class HistoryPage(QWidget):
             self.btn_filter.rect().bottomLeft()
         ))
 
-    def load_history(self):
-        self.btn_refresh.setEnabled(False)
-        self.status_label.setText('Đang tải dữ liệu...')
-
-        self.load_history_thread = LoadHistoryThread()
-        self.load_history_thread.data_signal.connect(self._on_history_loaded)
-        self.load_history_thread.error_signal.connect(self._on_history_error)
-        self.load_history_thread.start()
-
-    def _on_history_loaded(self, records):
-        self.update_table(records)
-        self.btn_refresh.setEnabled(True)
-        self.status_label.setText(f'Đã tải {len(records)} bản ghi')
-
-    def _on_history_error(self, error_message):
-        self.btn_refresh.setEnabled(True)
-        self.status_label.setText('❌ Lỗi tải dữ liệu')
-        print(f'Lỗi khi tải lịch sử điểm danh: {error_message}')
-
     def update_table(self, records):
         self.table.setRowCount(len(records))
         for row, record in enumerate(records):
@@ -199,9 +161,3 @@ class HistoryPage(QWidget):
                 item = QTableWidgetItem(str(value))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.table.setItem(row, col, item)
-
-    def closeEvent(self, event):
-        if hasattr(self, 'load_thread') and self.load_thread.isRunning():
-            self.load_thread.quit()
-            self.load_thread.wait()
-        event.accept()

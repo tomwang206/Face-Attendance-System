@@ -53,6 +53,7 @@ class WebcamThread(QThread):
         self.wait()
 
 class AttendancePage(QWidget):
+    data_changed_signal = pyqtSignal()
     def __init__(self):
         super().__init__()
         self._init_ui()
@@ -222,6 +223,7 @@ class AttendancePage(QWidget):
                 self.status_label.setText('❌ Không nhận diện được !')
             elif status == 1:
                 self.status_label.setText('✅ Chấm công thành công !')
+                self.data_changed_signal.emit()
             elif status == 2:
                 self.status_label.setText('ℹ️ Đã chấm công hôm nay rồi !')
             elif status == -1:
@@ -234,6 +236,7 @@ class AttendancePage(QWidget):
             elif (status == 1) and (status != self.status_signal):
                 self.status_label.setText('✅ Chấm công thành công !')
                 self.status_signal = status
+                self.data_changed_signal.emit()
             elif (status == 2) and (status != self.status_signal):
                 self.status_label.setText('ℹ️ Đã chấm công hôm nay rồi !')
                 self.status_signal = status

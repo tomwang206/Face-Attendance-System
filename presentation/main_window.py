@@ -1,16 +1,31 @@
-import sys
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget,
     QHBoxLayout, QVBoxLayout, QPushButton,
     QStackedWidget, QLabel
 )
-from PyQt6.QtCore import Qt
+from database.supabase_db import SupabaseDB
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from presentation.pages.home_page import HomePage
 from presentation.pages.register_page import RegisterPage
 from presentation.pages.attendance_page import AttendancePage
 from presentation.pages.history_page import HistoryPage
 from presentation.pages.statistics_page import StatisticsPage
 
+class LoadHistoryThread(QThread):
+    data_signal = pyqtSignal(list)
+   
+    def run(self):
+        supabase = SupabaseDB()
+        # list of (id, name, class, time)
+        raw_data = supabase.get_attendance_history()
+
+        formatted = []
+        for student_id, name, class_name, time in raw_data:
+            formatted_time = time.strftime('%H:%M:%S %d/%m/%Y') if hasattr(time, 'strftime') else str(time)
+            formatted.append((student_id, name, class_name, formatted_time))
+
+        self.data_signal.emit(formatted)
+        
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -53,6 +68,11 @@ class MainWindow(QMainWindow):
 
         # Mặc định hiện trang chủ
         self._switch_page(0)
+
+        self._load_shared_history()
+        self.history_page.refresh_requested.connect(self._refresh_history)
+        self.register_page.data_changed_signal.connect(self._load_shared_history)
+        self.attendance_page.data_changed_signal.connect(self._load_shared_history)
 
     def _create_sidebar(self):
         sidebar = QWidget()
@@ -120,5 +140,25 @@ class MainWindow(QMainWindow):
                         background-color: #34495e;
                     }
                 ''')
+
+    def _load_shared_history(self):
+        self.shared_load_thread = LoadHistoryThread()
+        self.shared_load_thread.data_signal.connect(self._on_shared_history_loaded)
+        self.shared_load_thread.start()
+
+    def _on_shared_history_loaded(self, records):
+        self.home_page.update_recent_table(records[:8])
+        self.history_page.update_table(records)
     
+    def _refresh_history(self):
+        self.history_page.btn_refresh.setEnabled(False)
+        self.history_page.status_label.setText('Đang tải dữ liệu...')
+        self.shared_load_thread = LoadHistoryThread()
+        self.shared_load_thread.data_signal.connect(self._on_refresh_history)
+        self.shared_load_thread.start()
+    
+    def _on_refresh_history(self, records):
+        self.history_page.update_table(records)
+        self.history_page.btn_refresh.setEnabled(True)
+        self.history_page.status_label.setText(f'Đã tải {len(records)} bản ghi')
     

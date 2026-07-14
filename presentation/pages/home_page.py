@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import (
     QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView
 )
-from PyQt6.QtCore import Qt, QTimer, QDateTime
+from PyQt6.QtCore import Qt, QTimer, QDateTime, pyqtSignal
 from PyQt6.QtGui import QFont
 
 class HomePage(QWidget):
@@ -105,12 +105,28 @@ class HomePage(QWidget):
         layout.addWidget(label)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(4)
-        self.table.setHorizontalHeaderLabels(['Mã SV', 'Họ tên', 'Lớp', 'Giờ vào'])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnCount(5)
+        self.table.setHorizontalHeaderLabels(['STT', 'Mã SV', 'Họ tên', 'Lớp', 'Thời gian'])
+        
+        # Stretch các cột
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)  # STT
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)  # Mã SV
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)  # Họ tên
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)  # Lớp
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)  # Thời gian
+
+        # Đặt width cố định
+        self.table.setColumnWidth(0, 60)   
+        self.table.setColumnWidth(1, 200)
+        self.table.setColumnWidth(3, 200)
+        self.table.setColumnWidth(4, 200)  
+
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+
         layout.addWidget(self.table)
 
         return widget
@@ -168,9 +184,16 @@ class HomePage(QWidget):
         # Cập nhật số liệu thống kê
         ...
 
-    def update_table(self, records):
-        # Cập nhật bảng điểm danh
+    def update_recent_table(self, records):
         self.table.setRowCount(len(records))
         for row, record in enumerate(records):
-            for col, value in enumerate(record):
-                self.table.setItem(row, col, QTableWidgetItem(str(value)))
+            # Cột 0: STT tự sinh
+            stt_item = QTableWidgetItem(str(row + 1))
+            stt_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.table.setItem(row, 0, stt_item)
+
+            # Cột 1-4: dữ liệu thật
+            for col, value in enumerate(record, start=1):
+                item = QTableWidgetItem(str(value))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(row, col, item)

@@ -88,6 +88,7 @@ class CheckIDThread(QThread):
         self.status_signal.emit(res is not None)
             
 class RegisterPage(QWidget):
+    data_changed_signal = pyqtSignal()
     def __init__(self):
         super().__init__()
         self._init_ui()
@@ -244,6 +245,7 @@ class RegisterPage(QWidget):
             self.input_id.clear()
             self.input_name.clear()
             self.input_class.clear()
+            self.data_changed_signal.emit()
         elif status == 0:
             self.status_label.setText('❌ Không tìm thấy khuôn mặt !')
         elif status == 2:
