@@ -137,7 +137,7 @@ class AttendancePage(QWidget):
         # Tiêu đề giống register
         title = QLabel('Thông tin chấm công')
         title.setStyleSheet('font-size: 18px; font-weight: bold; margin-top: 10px')
-        layout.setContentsMargins(0, 15, 0, 0)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(title)
 
         # Các trường thông tin dùng QFormLayout giống register
