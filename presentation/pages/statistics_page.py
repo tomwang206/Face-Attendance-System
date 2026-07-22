@@ -213,7 +213,7 @@ class StatisticsPage(QWidget):
     def on_stats_loaded(self, stats):
         total = stats['total_students']
         attended = stats['today_attended']
-        not_attended = max(total - attended, 0)
+        not_attended = stats['not_attended']
 
         # Cập nhật pie chart + stat card
         self._draw_pie(attended, not_attended)

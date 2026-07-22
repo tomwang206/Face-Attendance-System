@@ -1,3 +1,4 @@
+import httpx
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget,
     QHBoxLayout, QVBoxLayout, QPushButton,
@@ -13,26 +14,36 @@ from presentation.pages.statistics_page import StatisticsPage
 
 class LoadHistoryThread(QThread):
     data_signal = pyqtSignal(list)
+    error_signal = pyqtSignal(str)
    
     def run(self):
-        supabase = SupabaseDB()
-        # list of (id, name, class, time)
-        raw_data = supabase.get_attendance_history()
+        try:
+            response = httpx.get('http://127.0.0.1:8000/attendance/history', timeout=10)
+            response.raise_for_status()  
+            raw_records = response.json()   
+            records = [
+                (record['student_id'], record['name'], record['cl'], record['time'])
+                for record in raw_records
+            ]
 
-        formatted = []
-        for student_id, name, class_name, time in raw_data:
-            formatted_time = time.strftime('%H:%M:%S %d/%m/%Y') if hasattr(time, 'strftime') else str(time)
-            formatted.append((student_id, name, class_name, formatted_time))
-
-        self.data_signal.emit(formatted)
+            self.data_signal.emit(records)
         
+        except httpx.HTTPError as e:
+            self.error_signal.emit(f'Lỗi kết nối API: {e}')
+
 class LoadStatsThread(QThread):
     data_signal = pyqtSignal(dict)
+    error_signal = pyqtSignal(str)
 
     def run(self):
-        supabase = SupabaseDB()
-        stats = supabase.get_statistics()
-        self.data_signal.emit(stats)
+        try:
+            response = httpx.get('http://127.0.0.1:8000/statistics', timeout=10)
+            response.raise_for_status()
+            stats = response.json()
+            self.data_signal.emit(stats)
+
+        except httpx.HTTPError as e:
+            self.error_signal.emit(f'Lỗi kết nối API: {e}')
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -156,6 +167,7 @@ class MainWindow(QMainWindow):
     def _load_history(self):
         self.load_history_thread = LoadHistoryThread()
         self.load_history_thread.data_signal.connect(self._on_load_history)
+        self.load_history_thread.error_signal.connect(self._on_load_error) 
         self.load_history_thread.start()
 
     def _on_load_history(self, records):
@@ -180,6 +192,7 @@ class MainWindow(QMainWindow):
     def _load_stats(self):
         self.load_stats_thread = LoadStatsThread()
         self.load_stats_thread.data_signal.connect(self._on_load_stats)
+        self.load_stats_thread.error_signal.connect(self._on_load_error)
         self.load_stats_thread.start()
 
     def _on_load_stats(self, stats):
@@ -189,7 +202,7 @@ class MainWindow(QMainWindow):
 
         total = stats['total_students']
         attended = stats['today_attended']
-        not_attended = max(total - attended, 0)
+        not_attended = stats['not_attended']
         self.home_page.update_stats(total, attended, not_attended)
 
     def _refresh_stats(self):
@@ -205,5 +218,8 @@ class MainWindow(QMainWindow):
     def _init_load(self):
         self._load_stats()
         self._load_history()
+
+    def _on_load_error(self, mess):
+            print(f'Lỗi: {mess}')
     
 

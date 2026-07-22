@@ -1,0 +1,27 @@
+import numpy as np
+from database.supabase_db import SupabaseDB
+from database.qdrant_db import QdrantDB
+from fastapi import APIRouter, HTTPException
+from api.schemas.attendance import AttendanceHistory, AttendanceCheck, AttendanceResult
+
+router = APIRouter(prefix='/attendance', tags=['Attendance'])
+
+@router.get('/history', response_model=list[AttendanceHistory])
+def get_attendance_history():
+    try:
+        supabase = SupabaseDB()
+        raw_data = supabase.get_attendance_history()
+        records = []
+        for student_id, name, class_name, time in raw_data:
+            formatted_time = time.strftime('%H:%M:%S %d/%m/%Y') if hasattr(time, 'strftime') else str(time)
+            records.append(AttendanceHistory(
+                student_id=student_id,
+                name=name,
+                cl=class_name,
+                time=formatted_time
+            ))
+        return records
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
