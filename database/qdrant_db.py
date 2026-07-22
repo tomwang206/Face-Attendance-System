@@ -23,7 +23,7 @@ class QdrantDB:
             points=[
                 PointStruct(
                     id=uuid.uuid4(),
-                    vector=embedding.tolist(),
+                    vector=embedding,
                     payload={'student_id': student_id}
                 )
             ]

@@ -1,8 +1,7 @@
+import httpx
 import cv2 as cv
 import numpy as np
 from core.webcam import Camera
-from database.qdrant_db import QdrantDB
-from database.supabase_db import SupabaseDB
 from services.register_service import RegisterService
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QImage, QPixmap
@@ -15,14 +14,13 @@ from PyQt6.QtWidgets import (
 class WebcamThread(QThread):
     frame_signal = pyqtSignal(object)
     status_signal = pyqtSignal(int)
+    error_signal = pyqtSignal(str)
     
     def __init__(self, student_id, name, cl):
         super().__init__()
         self.running = False
         self.camera = Camera()
         self.service = RegisterService()
-        self.qdrant = QdrantDB()
-        self.supabase = SupabaseDB()
         self.embeddings = []
         self.student_id = student_id
         self.name = name
@@ -61,10 +59,24 @@ class WebcamThread(QThread):
             if self.running and self.service.count >= 30:
                 avg_embedding = np.mean(self.embeddings, axis=0)
                 avg_embedding = avg_embedding / np.linalg.norm(avg_embedding)
+                try:
+                    response = httpx.post(
+                        'http://127.0.0.1:8000/students',
+                        json={
+                            'id': self.student_id,
+                            'name': self.name,
+                            'cl': self.cl,
+                            'embedding': avg_embedding.tolist()   # numpy -> list để gửi JSON
+                        },
+                        timeout=10
+                    )
+                    if response.status_code == 200:
+                        self.status_signal.emit(1)    # thành công
+                    else:
+                        self.error_signal.emit(f'Lỗi không xác định, mã trạng thái: {response.status_code}')    # lỗi khác
 
-                self.supabase.save_student(self.student_id, self.name, self.cl)
-                self.qdrant.save_embedding(self.student_id, avg_embedding)
-                self.status_signal.emit(1)
+                except httpx.HTTPError as e:
+                    self.error_signal.emit(f'Lỗi kết nối API: {e}')
         
         finally:
             self.camera.stop()
@@ -77,15 +89,25 @@ class WebcamThread(QThread):
 
 class CheckIDThread(QThread):
     status_signal = pyqtSignal(bool)
-
+    error_signal = pyqtSignal(str)
+    
     def __init__(self, id):
         super().__init__()
         self.student_id = id
 
     def run(self):
-        supabase = SupabaseDB()
-        res = supabase.get_student(self.student_id)
-        self.status_signal.emit(res is not None)
+        try:
+            response = httpx.get(f'http://127.0.0.1:8000/students/{self.student_id}', timeout=10)
+
+            if response.status_code == 200:
+                self.status_signal.emit(True) 
+            elif response.status_code == 404:
+                self.status_signal.emit(False)
+            else:
+                self.error_signal.emit(f'Lỗi không xác định, mã trạng thái: {response.status_code}')
+
+        except httpx.HTTPError as e:
+            self.error_signal.emit(f'Lỗi kết nối API: {e}')
             
 class RegisterPage(QWidget):
     data_changed_signal = pyqtSignal()
