@@ -234,10 +234,11 @@ class StatisticsPage(QWidget):
         monday = today - timedelta(days=today.weekday())
 
         counts = [0] * 7
-        row_dict = {row[0]: row[1] for row in week_rows}
+        row_dict = {row['day']: row['cnt'] for row in week_rows}
 
         for i in range(7):
             day = monday + timedelta(days=i)
-            counts[i] = row_dict.get(day, 0)
+            day_str = day.strftime('%Y-%m-%d')  # thêm dòng này: convert date → string
+            counts[i] = row_dict.get(day_str, 0)
 
         return counts
