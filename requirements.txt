@@ -1,0 +1,12 @@
+fastapi==0.141.1
+httpx==0.28.1
+insightface==1.0.1
+matplotlib==3.11.1
+numpy==2.5.2
+opencv_python==4.13.0.92
+pydantic==2.13.4
+PyQt6==6.11.0
+pyqt6_sip==13.11.1
+python-dotenv==1.2.3
+qdrant_client==1.19.0
+SQLAlchemy==2.0.52
