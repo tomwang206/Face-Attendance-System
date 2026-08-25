@@ -9,11 +9,11 @@ class FaceRecognizer:
             providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
         )
 
-    def start(self, det_size=(320, 320), det_thresh=0.6):
+    def start(self, det_size=(320, 320), det_thresh=0.6) -> None:
         self.app.prepare(ctx_id=0, det_size=det_size, det_thresh=det_thresh)
         print('FaceRecognizer đã khởi động!')
 
-    def get(self, frame):
+    def get(self, frame) -> list[tuple]:
         faces = self.app.get(frame)
         results = []
         for face in faces:

@@ -4,7 +4,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QVBoxLayout, QPushButton,
     QStackedWidget, QLabel
 )
-from database.supabase_db import SupabaseDB
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from presentation.pages.home_page import HomePage
 from presentation.pages.register_page import RegisterPage

@@ -4,10 +4,10 @@ class AttendanceService:
     def __init__(self):
         self.recognizer = FaceRecognizer()
 
-    def start(self):
+    def start(self) -> None:
         self.recognizer.start()
         print('AttendanceService đã khởi động!')
 
-    def attend(self, frame):
+    def attend(self, frame) -> list[tuple]:
         faces = self.recognizer.get(frame)
         return faces
