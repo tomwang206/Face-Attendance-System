@@ -1,4 +1,5 @@
 import cv2 as cv
+import numpy as np
 from core.face_recognizer import FaceRecognizer
 
 class RegisterService:
@@ -10,7 +11,7 @@ class RegisterService:
         self.recognizer.start()
         print('RegisterService đã khởi động!')
 
-    def register(self, frame) -> None:
+    def register(self, frame) -> tuple[np.ndarray, np.ndarray | None] | None:
         try:
             faces = self.recognizer.get(frame)
         except RuntimeError as e:
